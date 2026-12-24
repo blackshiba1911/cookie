@@ -2758,16 +2758,16 @@
         arcDefs.appendChild(arcPath);
         svg.appendChild(arcDefs);
 
-        // Background band for curved waiver text
+        // Full 360° outer ring band behind the curved waiver text
         const band = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-        const bOuterS = polar(cx, cy, outerArcR, -48);
-        const bOuterE = polar(cx, cy, outerArcR, 48);
-        const bInnerE = polar(cx, cy, R - 2, 48);
-        const bInnerS = polar(cx, cy, R - 2, -48);
+        const rIn = R - 2;
+        const rOut = outerArcR;
         band.setAttribute(
           'd',
-          `M ${bOuterS.x} ${bOuterS.y} A ${outerArcR} ${outerArcR} 0 0 1 ${bOuterE.x} ${bOuterE.y} L ${bInnerE.x} ${bInnerE.y} A ${R - 2} ${R - 2} 0 0 0 ${bInnerS.x} ${bInnerS.y} Z`
+          `M ${cx} ${cy - rOut} A ${rOut} ${rOut} 0 1 1 ${cx} ${cy + rOut} A ${rOut} ${rOut} 0 1 1 ${cx} ${cy - rOut} Z ` +
+            `M ${cx} ${cy - rIn} A ${rIn} ${rIn} 0 1 0 ${cx} ${cy + rIn} A ${rIn} ${rIn} 0 1 0 ${cx} ${cy - rIn} Z`
         );
+        band.setAttribute('fill-rule', 'evenodd');
         band.setAttribute('fill', getComputedStyle(document.body).getPropertyValue('--arc-bg') || '#dfd1be');
         svg.appendChild(band);
 
