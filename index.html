@@ -3721,8 +3721,8 @@
         const sheet = document.getElementById('frontSheet');
         const scaler = document.getElementById('scalerFront');
         if (!sheet || !scaler) return;
-        const isMobile = window.innerWidth <= 820;
-        const s = isMobile ? 0.88 : 1;
+        const isMobileDevice = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+        const s = isMobileDevice ? 0.86 : 1;
         sheet.style.transformOrigin = 'top left';
         sheet.style.transform = s === 1 ? 'none' : `scale(${s})`;
         scaler.style.width = `${Math.round(794 * s)}px`;
