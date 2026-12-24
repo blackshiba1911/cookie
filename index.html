@@ -1352,15 +1352,17 @@
         }
 
         .sheet {
-          width: 210mm !important;
-          height: 297mm !important;
-          min-height: 297mm !important;
-          transform: none !important;
+          width: 794px !important;
+          height: 1180px !important;
+          min-height: 1180px !important;
+          transform: scale(0.945) !important;
+          transform-origin: top center !important;
           border: none !important;
           border-radius: 0 !important;
           box-shadow: none !important;
-          page-break-after: always;
-          margin: 0 !important;
+          overflow: visible !important;
+          page-break-after: avoid;
+          margin: 0 auto !important;
         }
 
         .sheet:last-of-type {
