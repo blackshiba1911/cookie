@@ -353,9 +353,38 @@
         opacity: 0;
       }
 
+      .company-box .color-dot {
+        width: 14px;
+        height: 14px;
+        border: 1px solid rgba(0, 0, 0, 0.22);
+        border-radius: 50%;
+        padding: 0;
+        background: none;
+        cursor: pointer;
+        opacity: 0;
+        flex-shrink: 0;
+        overflow: hidden;
+      }
+
+      .company-box .color-dot::-webkit-color-swatch-wrapper {
+        padding: 0;
+      }
+
+      .company-box .color-dot::-webkit-color-swatch {
+        border: none;
+        border-radius: 50%;
+      }
+
       .company-box:hover .mini-ctrl,
-      .company-box:focus-within .mini-ctrl {
-        opacity: 0.9;
+      .company-box:focus-within .mini-ctrl,
+      .company-box:hover .color-dot,
+      .company-box:focus-within .color-dot {
+        opacity: 0.92;
+      }
+
+      body.preview-mode .company-box .color-dot {
+        visibility: hidden !important;
+        pointer-events: none !important;
       }
 
       .company-add-wrap {
@@ -1298,6 +1327,7 @@
         .add-inline-btn,
         .summary-add-wrap,
         .company-add-wrap,
+        .company-box .color-dot,
         .back-row-actions {
           visibility: hidden !important;
           pointer-events: none !important;
@@ -2428,18 +2458,34 @@
         requestAnimationFrame(() => fitAllText());
       }
 
+      function normalizeCompanyLines() {
+        const defaultColor = (state.colors && state.colors.company) || '#8c6239';
+        if (!Array.isArray(state.companyLines)) {
+          state.companyLines = state.companyName ? [{ text: state.companyName, color: defaultColor }] : [{ text: '', color: defaultColor }];
+          return;
+        }
+        state.companyLines = state.companyLines.map((item) => {
+          if (typeof item === 'string') return { text: item, color: defaultColor };
+          if (item && typeof item === 'object') {
+            return { text: item.text || '', color: item.color || defaultColor };
+          }
+          return { text: '', color: defaultColor };
+        });
+      }
+
       function renderCompanyLines() {
         const container = document.getElementById('companyList');
         if (!container) return;
-        if (!Array.isArray(state.companyLines)) {
-          state.companyLines = state.companyName ? [state.companyName] : [''];
-        }
+        normalizeCompanyLines();
         container.innerHTML = '';
-        state.companyLines.forEach((txt, idx) => {
+        const defaultColor = (state.colors && state.colors.company) || '#8c6239';
+        state.companyLines.forEach((item, idx) => {
+          const col = item.color || defaultColor;
           const row = document.createElement('div');
           row.className = 'company-box';
           row.innerHTML = `
-            <span class="val-slot" contenteditable="true" data-company-idx="${idx}" data-placeholder="　　　">${escapeHtml(txt)}</span>
+            <span class="val-slot" style="color:${escapeHtml(col)};border-bottom-color:${escapeHtml(col)}" contenteditable="true" data-company-idx="${idx}" data-placeholder="　　　">${escapeHtml(item.text)}</span>
+            <input class="color-dot" type="color" value="${escapeHtml(col)}" data-company-color="${idx}" title="調整這行顏色" />
             <button class="mini-ctrl" type="button" title="在此行下方新增" data-ins-company="${idx}">+</button>
             <button class="mini-ctrl del" type="button" title="刪除此行" data-del-company="${idx}">×</button>
           `;
@@ -3066,7 +3112,16 @@
             state[t.dataset.path] = t.textContent;
           }
         } else if (t.dataset.companyIdx !== undefined) {
-          state.companyLines[+t.dataset.companyIdx] = t.textContent;
+          normalizeCompanyLines();
+          const item = state.companyLines[+t.dataset.companyIdx];
+          item.text = t.textContent;
+          if (state.activeBrushColor) {
+            item.color = state.activeBrushColor;
+            t.style.color = state.activeBrushColor;
+            t.style.borderBottomColor = state.activeBrushColor;
+            const dot = t.parentElement.querySelector('[data-company-color]');
+            if (dot) dot.value = state.activeBrushColor;
+          }
         } else if (t.dataset.summaryIdx !== undefined) {
           const row = state.summaryRows[+t.dataset.summaryIdx];
           row[t.dataset.field] = t.textContent;
@@ -3164,8 +3219,10 @@
           scheduleSave();
         } else if (btn.dataset.insCompany !== undefined) {
           pushHistory();
+          normalizeCompanyLines();
           const idx = +btn.dataset.insCompany;
-          state.companyLines.splice(idx + 1, 0, '');
+          const newCol = state.activeBrushColor || (state.colors && state.colors.company) || '#8c6239';
+          state.companyLines.splice(idx + 1, 0, { text: '', color: newCol });
           renderCompanyLines();
           const focusEl = document.querySelector(`[data-company-idx="${idx + 1}"]`);
           if (focusEl) focusEl.focus();
@@ -3306,10 +3363,25 @@
         }
       });
 
+      document.getElementById('companyList').addEventListener('input', (e) => {
+        const el = e.target;
+        if (el.dataset.companyColor === undefined) return;
+        normalizeCompanyLines();
+        const idx = +el.dataset.companyColor;
+        state.companyLines[idx].color = el.value;
+        const slot = el.parentElement.querySelector('[data-company-idx]');
+        if (slot) {
+          slot.style.color = el.value;
+          slot.style.borderBottomColor = el.value;
+        }
+        scheduleSave();
+      });
+
       document.getElementById('btnAddCompanyLine').addEventListener('click', () => {
         pushHistory();
-        if (!Array.isArray(state.companyLines)) state.companyLines = [];
-        state.companyLines.push('');
+        normalizeCompanyLines();
+        const newCol = state.activeBrushColor || (state.colors && state.colors.company) || '#8c6239';
+        state.companyLines.push({ text: '', color: newCol });
         renderCompanyLines();
         const focusEl = document.querySelector(`[data-company-idx="${state.companyLines.length - 1}"]`);
         if (focusEl) focusEl.focus();
