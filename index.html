@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>全險保障圖｜互動編輯器</title>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
     <style>
       :root {
         --bg: #f9f6f0;
@@ -1419,6 +1420,25 @@
         }
       }
 
+      body.exporting-image .val-slot:empty::before {
+        content: '';
+      }
+
+      body.exporting-image .zoom-pill {
+        display: none !important;
+      }
+
+      /* Export Image Preview Modal */
+      .export-preview-img {
+        width: 100%;
+        height: auto;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        display: block;
+        margin: 8px 0 12px;
+        background: #fff;
+      }
+
       /* Print styles */
       @page {
         size: A4 portrait;
@@ -1544,7 +1564,8 @@
         </button>
         <button class="btn" id="btnTheme" type="button">配色：奶茶</button>
         <button class="btn" id="btnPreview" type="button">預覽模式</button>
-        <button class="btn btn-primary" id="btnPrint" type="button">列印 / 存PDF</button>
+        <button class="btn btn-primary" id="btnSaveImg" type="button">存成圖片</button>
+        <button class="btn" id="btnPrint" type="button">列印 / 存PDF</button>
         <button class="btn btn-danger" id="btnReset" type="button">重設</button>
       </div>
     </header>
@@ -1704,6 +1725,21 @@
       </div>
       <div class="color-hint">所有顏色設定皆會自動記憶，下次開啟網頁直接保留。</div>
       <button class="btn" type="button" id="btnResetColors" style="justify-content:center;font-size:12px;">還原預設字色</button>
+    </div>
+
+    <!-- Export PNG Modal -->
+    <div class="modal-backdrop" id="exportModal">
+      <div class="modal" style="max-width:460px;">
+        <h3>已產生高清全險圖（PNG）</h3>
+        <div style="font-size:12.5px;color:var(--text-muted);line-height:1.45;">
+          無網址、無頁碼、永遠只有 1 張。<b>手機可直接長按下方圖片 →「儲存影像 / 加入照片」</b>，或直接點下載。
+        </div>
+        <img id="exportPreviewImg" class="export-preview-img" alt="全險保障圖匯出預覽" />
+        <div class="modal-actions">
+          <a class="btn btn-primary" id="btnDownloadImg" download="全險保障圖.png" style="text-decoration:none;">下載 PNG</a>
+          <button class="btn" id="btnCloseExport" type="button">關閉</button>
+        </div>
+      </div>
     </div>
 
     <!-- Manage Sectors Modal -->
@@ -3734,6 +3770,94 @@
 
       window.addEventListener('beforeprint', applyPrintScale);
       window.addEventListener('afterprint', scaleSheets);
+
+      /* Export clean high-res PNG image (no browser URL footer, no page split) */
+      const exportModal = document.getElementById('exportModal');
+      const exportPreviewImg = document.getElementById('exportPreviewImg');
+      const btnDownloadImg = document.getElementById('btnDownloadImg');
+      const btnSaveImg = document.getElementById('btnSaveImg');
+
+      document.getElementById('btnCloseExport').addEventListener('click', () => {
+        exportModal.classList.remove('open');
+      });
+
+      btnSaveImg.addEventListener('click', async () => {
+        if (typeof html2canvas !== 'function') {
+          alert('圖片轉換元件尚未載入完成（請確認有連線網路後再試一次）。');
+          return;
+        }
+        const sheet = document.getElementById('frontSheet');
+        const scaler = document.getElementById('scalerFront');
+        const wasPreview = document.body.classList.contains('preview-mode');
+        const origLabel = btnSaveImg.textContent;
+        const origTransform = sheet.style.transform;
+        const origScalerW = scaler.style.width;
+        const origScalerH = scaler.style.height;
+        const origRadius = sheet.style.borderRadius;
+        const origShadow = sheet.style.boxShadow;
+        const origBorder = sheet.style.border;
+
+        btnSaveImg.disabled = true;
+        btnSaveImg.textContent = '產生中…';
+
+        try {
+          document.body.classList.add('preview-mode', 'exporting-image');
+          // Render at full native A4 resolution (794x1123 * 2x = 1588x2246)
+          sheet.style.transform = 'none';
+          sheet.style.borderRadius = '0';
+          sheet.style.boxShadow = 'none';
+          sheet.style.border = 'none';
+          scaler.style.width = '794px';
+          scaler.style.height = '1123px';
+
+          // Wait one frame for CSS hide & layout settle
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+          const canvas = await html2canvas(sheet, {
+            scale: 2,
+            backgroundColor: '#ffffff',
+            useCORS: true,
+            logging: false,
+            width: 794,
+            height: 1123,
+            windowWidth: 1024,
+            scrollX: 0,
+            scrollY: 0,
+          });
+
+          const dataUrl = canvas.toDataURL('image/png');
+          const safeName = (state.insuredName || '').trim().replace(/[\\/:*?"<>|]/g, '');
+          const fileName = safeName ? `全險保障圖_${safeName}.png` : '全險保障圖.png';
+
+          exportPreviewImg.src = dataUrl;
+          btnDownloadImg.href = dataUrl;
+          btnDownloadImg.download = fileName;
+          exportModal.classList.add('open');
+
+          // On desktop auto-trigger download too for convenience
+          const isMobile =
+            /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) ||
+            (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+          if (!isMobile) {
+            btnDownloadImg.click();
+          }
+        } catch (err) {
+          console.error(err);
+          alert('產生圖片失敗，請稍後再試一次。');
+        } finally {
+          document.body.classList.remove('exporting-image');
+          if (!wasPreview) document.body.classList.remove('preview-mode');
+          sheet.style.transform = origTransform;
+          sheet.style.borderRadius = origRadius;
+          sheet.style.boxShadow = origShadow;
+          sheet.style.border = origBorder;
+          scaler.style.width = origScalerW;
+          scaler.style.height = origScalerH;
+          scaleSheets();
+          btnSaveImg.disabled = false;
+          btnSaveImg.textContent = origLabel;
+        }
+      });
 
       document.getElementById('btnPrint').addEventListener('click', () => {
         applyPrintScale();
