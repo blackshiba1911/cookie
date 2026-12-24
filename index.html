@@ -175,17 +175,20 @@
 
       /* Stage / Canvas Wrapper */
       .workspace {
-        padding: 14px 16px 48px;
+        padding: 14px 12px 72px;
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 20px;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
       }
 
       .sheet-scaler {
-        width: 100%;
-        display: flex;
-        justify-content: center;
+        position: relative;
+        width: 794px;
+        height: 1123px;
+        flex-shrink: 0;
+        margin: 0 auto;
         overflow: visible;
       }
 
@@ -200,7 +203,7 @@
         box-shadow: var(--shadow);
         position: relative;
         overflow: hidden;
-        transform-origin: top center;
+        transform-origin: top left;
         padding: 14px 22px 12px;
         display: flex;
         flex-direction: column;
@@ -1302,6 +1305,120 @@
         margin-top: 10px;
       }
 
+      /* Touch & drag comfort */
+      .drag-handle,
+      .resize-handle,
+      .bracket-grip,
+      .bracket-move {
+        touch-action: none;
+      }
+
+      /* Floating Zoom Pill (handy on phones & tablets) */
+      .zoom-pill {
+        position: fixed;
+        right: 14px;
+        bottom: 14px;
+        z-index: 180;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        background: rgba(255, 255, 255, 0.96);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 5px 7px;
+        box-shadow: 0 6px 20px rgba(62, 47, 35, 0.16);
+        backdrop-filter: blur(8px);
+      }
+
+      .zoom-pill button {
+        appearance: none;
+        border: 1px solid var(--border);
+        background: #faf6f0;
+        color: var(--text);
+        border-radius: 999px;
+        min-width: 30px;
+        height: 28px;
+        padding: 0 9px;
+        font-size: 12.5px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .zoom-pill button:active {
+        background: var(--primary);
+        color: #fff;
+        border-color: var(--primary);
+      }
+
+      .zoom-label {
+        font-size: 11.5px;
+        font-weight: 700;
+        color: var(--primary);
+        min-width: 40px;
+        text-align: center;
+      }
+
+      /* Mobile / Tablet responsive toolbar */
+      @media (max-width: 820px) {
+        .toolbar {
+          padding: 8px 10px;
+          flex-wrap: nowrap;
+          overflow-x: auto;
+          -webkit-overflow-scrolling: touch;
+          gap: 6px;
+          scrollbar-width: none;
+        }
+
+        .toolbar::-webkit-scrollbar {
+          display: none;
+        }
+
+        .toolbar-group {
+          flex-wrap: nowrap;
+          flex-shrink: 0;
+        }
+
+        .btn {
+          flex-shrink: 0;
+          white-space: nowrap;
+          padding: 6px 10px;
+          font-size: 12px;
+        }
+
+        .hint-bar {
+          margin-top: 8px;
+          padding: 0 10px;
+          font-size: 11px;
+        }
+
+        .workspace {
+          padding: 8px 8px 78px;
+          align-items: flex-start;
+        }
+
+        .color-popover {
+          left: 10px;
+          right: 10px;
+          top: 52px;
+          width: auto;
+          max-width: 340px;
+          margin: 0 auto;
+        }
+      }
+
+      /* Touch devices: show controls when a sector/card is tapped (focus-within) */
+      @media (hover: none), (pointer: coarse) {
+        body:not(.preview-mode) .sector-box:focus-within .sector-controls,
+        body:not(.preview-mode) .sector-box:focus-within .drag-handle,
+        body:not(.preview-mode) .sector-box:focus-within .resize-handle,
+        body:not(.preview-mode) .callout-card:focus-within .card-controls,
+        body:not(.preview-mode) .callout-card:focus-within .drag-handle,
+        body:not(.preview-mode) .callout-card:focus-within .resize-handle,
+        body:not(.preview-mode) .bracket-bar:focus-within .bracket-move {
+          opacity: 0.96;
+        }
+      }
+
       /* Print styles */
       @page {
         size: A4 portrait;
@@ -1329,6 +1446,7 @@
         .hint-bar,
         .color-popover,
         .modal-backdrop,
+        .zoom-pill,
         .sector-controls,
         .card-controls,
         .drag-handle,
@@ -1497,6 +1615,14 @@
         </section>
       </div>
     </main>
+
+    <!-- Floating Zoom Controls for Mobile / Tablet / Desktop -->
+    <div class="zoom-pill" id="zoomPill">
+      <button type="button" id="btnZoomOut" title="縮小檢視">−</button>
+      <span class="zoom-label" id="zoomLabel">適合</span>
+      <button type="button" id="btnZoomIn" title="放大方便編輯">＋</button>
+      <button type="button" id="btnZoomFit" title="縮放到完整顯示整張A4">適合</button>
+    </div>
 
     <!-- Color Settings Popover -->
     <div class="color-popover" id="colorPopover">
@@ -3101,16 +3227,45 @@
         document.querySelectorAll('[data-autofit="true"]').forEach(fitElement);
       }
 
-      /* Responsive scale sheet to fit narrow viewports */
+      /* Responsive scale sheet (auto-fit A4 on phones/tablets + manual zoom support) */
+      let userZoom = null; // null = auto fit viewport width
+
+      function getFitScale() {
+        const pad = window.innerWidth <= 820 ? 16 : 32;
+        const availW = Math.max(240, window.innerWidth - pad);
+        return Math.min(1, availW / 794);
+      }
+
       function scaleSheets() {
-        const availW = Math.min(window.innerWidth - 28, 860);
-        const scale = availW < 794 ? Math.max(0.42, availW / 794) : 1;
         const sheet = document.getElementById('frontSheet');
         const scaler = document.getElementById('scalerFront');
+        const label = document.getElementById('zoomLabel');
         if (!sheet || !scaler) return;
-        sheet.style.transform = scale < 1 ? `scale(${scale})` : 'none';
-        scaler.style.height = scale < 1 ? `${sheet.offsetHeight * scale + 10}px` : 'auto';
+        const scale = userZoom === null ? getFitScale() : userZoom;
+        sheet.style.transform = scale === 1 ? 'none' : `scale(${scale})`;
+        scaler.style.width = `${Math.round(794 * scale)}px`;
+        scaler.style.height = `${Math.round(1123 * scale)}px`;
+        if (label) {
+          label.textContent = userZoom === null ? '適合' : `${Math.round(scale * 100)}%`;
+        }
       }
+
+      document.getElementById('btnZoomIn').addEventListener('click', () => {
+        const cur = userZoom === null ? getFitScale() : userZoom;
+        userZoom = Math.min(1.5, Math.round((cur + 0.15) * 100) / 100);
+        scaleSheets();
+      });
+
+      document.getElementById('btnZoomOut').addEventListener('click', () => {
+        const cur = userZoom === null ? getFitScale() : userZoom;
+        userZoom = Math.max(0.32, Math.round((cur - 0.15) * 100) / 100);
+        scaleSheets();
+      });
+
+      document.getElementById('btnZoomFit').addEventListener('click', () => {
+        userZoom = null;
+        scaleSheets();
+      });
 
       window.addEventListener('resize', scaleSheets);
 
