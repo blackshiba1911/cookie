@@ -1468,33 +1468,40 @@
         }
 
         .workspace {
+          display: block !important;
           padding: 0 !important;
           margin: 0 !important;
           gap: 0 !important;
+          overflow: visible !important;
+          width: 100% !important;
         }
 
         .sheet-scaler {
+          width: 100% !important;
           height: auto !important;
-          display: flex !important;
-          justify-content: center !important;
+          display: block !important;
           overflow: visible !important;
+          margin: 0 auto !important;
         }
 
         .sheet {
-          width: 210mm !important;
-          height: 297mm !important;
-          min-height: 297mm !important;
-          max-height: 297mm !important;
-          zoom: 1 !important;
+          width: 794px !important;
+          height: 1123px !important;
+          min-height: 0 !important;
+          max-height: 1123px !important;
+          zoom: 0.93 !important;
           transform: none !important;
           padding: 14px 22px 12px !important;
           border: none !important;
           border-radius: 0 !important;
           box-shadow: none !important;
           overflow: hidden !important;
-          page-break-after: avoid;
-          break-inside: avoid;
-          margin: 0 !important;
+          page-break-before: avoid !important;
+          page-break-after: avoid !important;
+          break-before: avoid !important;
+          break-after: avoid !important;
+          break-inside: avoid !important;
+          margin: 0 auto !important;
         }
 
         .sheet:last-of-type {
@@ -3709,8 +3716,30 @@
         e.currentTarget.textContent = isPreview ? '返回編輯' : '預覽模式';
       });
 
+      // Reset inline mobile scale during print so phones/tablets print cleanly on 1 single page
+      window.addEventListener('beforeprint', () => {
+        const sheet = document.getElementById('frontSheet');
+        const scaler = document.getElementById('scalerFront');
+        if (sheet) sheet.style.transform = 'none';
+        if (scaler) {
+          scaler.style.width = '';
+          scaler.style.height = '';
+        }
+      });
+      window.addEventListener('afterprint', () => {
+        scaleSheets();
+      });
+
       document.getElementById('btnPrint').addEventListener('click', () => {
+        const sheet = document.getElementById('frontSheet');
+        const scaler = document.getElementById('scalerFront');
+        if (sheet) sheet.style.transform = 'none';
+        if (scaler) {
+          scaler.style.width = '';
+          scaler.style.height = '';
+        }
         window.print();
+        setTimeout(scaleSheets, 400);
       });
 
       document.getElementById('btnReset').addEventListener('click', () => {
