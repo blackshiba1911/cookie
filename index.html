@@ -1284,18 +1284,23 @@
         .hint-bar,
         .color-popover,
         .modal-backdrop,
-        .mini-ctrl,
-        .add-inline-btn,
         .sector-controls,
         .card-controls,
-        .summary-add-wrap,
-        .company-add-wrap,
-        .back-row-actions,
         .drag-handle,
         .resize-handle,
         .bracket-grip,
         .bracket-move {
           display: none !important;
+        }
+
+        /* Keep inline row control boxes reserved in print so right-aligned sectors (e.g. 終身手術) match preview 1:1 */
+        .mini-ctrl,
+        .add-inline-btn,
+        .summary-add-wrap,
+        .company-add-wrap,
+        .back-row-actions {
+          visibility: hidden !important;
+          pointer-events: none !important;
         }
 
         .workspace {
